@@ -126,6 +126,99 @@ En este sistema, un punto cartesiano $P(x, y)$ se representa como una tripleta $
 
 La gran ventaja de este enfoque es la concatenación o composición de transformaciones. Se pueden multiplicar las matrices de una secuencia de transformaciones para obtener una única matriz compuesta $[M]$. Aplicar $[M]$ a cada punto de un objeto es computacionalmente más barato que aplicar cada transformación por separado, ahorrando ciclos de CPU/GPU críticos en aplicaciones de tiempo real.
 
+**Ejercicio**
+
+*Creación del dibujo*
+1. **Configuración del Entorno 2D Puro**
+En lugar de abrir un archivo general, haz lo siguiente:
+  - File > New > 2D Animation.
+  - Esto configurará automáticamente:
+     - La cámara en vista ortográfica (ejes $X$ e $Y$ únicamente).
+     - El modo de sombreado en Flat (para ver colores reales, sin luces).
+     - Un objeto Grease Pencil ya creado y listo en Draw Mode.
+
+2. **Importación Técnica de la Referencia**
+Para que la imagen no sea un objeto 3D flotante, la trataremos como un Background Image de la cámara:
+- En el Outliner (arriba a la derecha), selecciona la Camera.
+- Ve a Object Data Properties (icono de cámara verde).
+- Activa la casilla Background Images y dale a Add Image.
+- Carga tu archivo.
+- Ajustes técnicos:
+  - Depth: Cámbialo a Front para que la imagen esté por encima de tus trazos (esto ayuda a ver cuánto te desvías del original si bajas la opacidad).
+  - Opacity: Ajústalo a 0.2 o 0.3.
+  - Scale/Offset: Alinea la imagen perfectamente con el marco de renderizado.
+
+3. **Configuración del Pincel y Precisión**
+Para un calcado técnico, la configuración del trazo es vital. En la barra superior, ajusta estos parámetros:
+
+Estabilización y Suavizado
+- Post-processing: Sube el valor de Simplify (cerca de 0.001) para reducir la cantidad de vértices en cada línea sin perder forma.
+- Stabilize Stroke: Actívalo (Shift + S es el atajo).
+  - Radius: Define la longitud de la "cuerda" de arrastre.
+  - Factor: Qué tanto suaviza el movimiento (un valor de 0.9 es ideal para entintado lento).
+
+Modos de Dibujo
+- Stroke Placement: Asegúrate de que esté en Origin o Stroke. Como estamos en un lienzo 2D, esto garantiza que todos tus trazos se mantengan en el plano $Z = 0$.
+
+Ejemplo<br>
+<img width="214" height="493" alt="image" src="https://github.com/user-attachments/assets/9537c6aa-d647-4dd9-9c75-f8b335102eec" />
+
+Código para mover el dibujo con las teclas
+```python
+import bpy
+
+class ModalMoveOperator(bpy.types.Operator):
+    bl_idname = "object.modal_move_operator"
+    bl_label = "Modal Move Operator"
+
+    def modal(self, context, event):
+        # Usamos el objeto activo
+        obj = context.active_object
+        
+        if obj is None:
+            return {'PASS_THROUGH'}
+
+        # Detectar eventos de teclado
+        if event.value == 'PRESS':
+            if event.type == 'LEFT_ARROW':
+                obj.location.x -= 0.5
+                print("Moviendo a la izquierda")
+            elif event.type == 'RIGHT_ARROW':
+                obj.location.x += 0.5
+                print("Moviendo a la derecha")
+            elif event.type == 'UP_ARROW':
+                obj.location.z += 0.5
+                print("Moviendo arriba")
+            elif event.type == 'DOWN_ARROW':
+                obj.location.z -= 0.5
+                print("Moviendo abajo")
+            
+            # Forzar actualización de la vista
+            context.area.tag_redraw()
+
+        elif event.type in {'ESC'}:
+            print("Control finalizado.")
+            return {'FINISHED'}
+
+        return {'RUNNING_MODAL'}
+
+    def invoke(self, context, event):
+        if context.object is None:
+            self.report({'WARNING'}, "Selecciona el gatito primero")
+            return {'CANCELLED'}
+            
+        context.window_manager.modal_handler_add(self)
+        print("MODO ACTIVO: Pon el ratón sobre la vista 3D y usa las flechas.")
+        return {'RUNNING_MODAL'}
+
+# Limpieza antes de registrar para evitar duplicados
+if hasattr(bpy.types, "ModalMoveOperator"):
+    bpy.utils.unregister_class(bpy.types.ModalMoveOperator)
+
+bpy.utils.register_class(ModalMoveOperator)
+bpy.ops.object.modal_move_operator('INVOKE_DEFAULT')
+```
+
 ## Trazo de líneas curvas.
 
 El diseño de formas orgánicas y fluidas en computación gráfica no puede depender exclusivamente de segmentos de recta. Para ello, se utilizan curvas paramétricas definidas por polinomios, donde la forma es controlada por un conjunto de puntos de referencia que no necesariamente forman parte de la curva final.
